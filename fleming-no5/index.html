@@ -123,6 +123,14 @@
   footer .wordmark { font-size: 18px; }
   footer p { margin: 0; max-width: 60em; }
 
+  .timeline { list-style: none; margin: 48px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--ink); }
+  .timeline li { padding: 20px 20px 0 0; position: relative; }
+  .timeline li::before { content: ""; position: absolute; top: -4px; left: 0; width: 7px; height: 7px; background: var(--brass-dark); border-radius: 50%; }
+  .timeline .year { display: block; font-family: var(--serif); font-size: 30px; color: var(--ink); line-height: 1.2; }
+  .timeline .event { display: block; font-size: 14px; color: var(--muted); line-height: 1.5; margin-top: 4px; }
+  .timeline li:last-child .year { color: var(--brass-dark); font-style: italic; }
+  @media (max-width: 720px) { .timeline { grid-template-columns: 1fr 1fr; row-gap: 28px; } }
+
   /* Responsive */
   @media (max-width: 860px) {
     .grid-2 { grid-template-columns: 1fr; gap: 28px; }
@@ -138,7 +146,7 @@
     .wordmark { font-size: 21px; }
     .nav { width: 100%; }
     .nav ul { gap: 0; justify-content: space-between; }
-    .nav a { font-size: 11px; letter-spacing: .1em; display: inline-block; padding: 10px 0; }
+    .nav a { font-size: 11px; letter-spacing: .06em; display: inline-block; padding: 10px 0; }
     .hero { padding: 88px 0 80px; }
     section.block { padding: 72px 0; }
     .monogram { width: 140px; height: 140px; font-size: 54px; outline-offset: -9px; }
@@ -157,6 +165,7 @@
     <nav class="nav" aria-label="Primary">
       <ul>
         <li><a href="#approach">Approach</a></li>
+        <li><a href="#heritage">Heritage</a></li>
         <li><a href="#practices">Practices</a></li>
         <li><a href="#leadership">Leadership</a></li>
         <li><a href="#contact">Contact</a></li>
@@ -184,7 +193,27 @@
       <div class="prose">
         <p>Fleming No. 5 is a merchant bank in the traditional sense, built for today. We bring together asset management, private equity and advisory under one roof, so that the people we work with can draw on each as their needs require.</p>
         <p>We take a long-term view. We aim to invest alongside our clients and partners, and we intend to build lasting relationships rather than pursue one-off transactions.</p>
-        <p>Our perspective is shaped by our leadership's experience of emerging markets, particularly Africa, combined with the discipline and connections of London as a financial centre.</p>
+        <p>We take a global view, combining the discipline and connections of London as a financial centre with experience across developed and emerging markets.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block heritage" id="heritage" aria-labelledby="heritage-title">
+    <div class="wrap grid-2">
+      <div>
+        <p class="label">Heritage</p>
+        <h2 id="heritage-title">A family tradition in merchant banking</h2>
+      </div>
+      <div class="prose">
+        <p>Robert Fleming (1845&ndash;1933) was born in Dundee, Scotland. In 1873 he set up the Scottish American Investment Trust, one of the earliest investment trusts.</p>
+        <p>His firm, Robert Fleming &amp; Co., became established in London in the early twentieth century as a merchant bank. It remained an independent, family-controlled bank until it was sold to Chase Manhattan in 2000.</p>
+        <p>Fleming No. 5 continues that family&rsquo;s tradition in merchant banking. <span class="placeholder">[Hector Fleming&rsquo;s family connection to Robert Fleming &mdash; to be confirmed]</span> <span class="placeholder">[What &ldquo;No. 5&rdquo; signifies &mdash; to be confirmed]</span></p>
+        <ol class="timeline" aria-label="Timeline">
+          <li><span class="year">1845</span><span class="event">Robert Fleming born, Dundee</span></li>
+          <li><span class="year">1873</span><span class="event">Scottish American Investment Trust</span></li>
+          <li><span class="year">2000</span><span class="event">Robert Fleming &amp; Co. sold to Chase Manhattan</span></li>
+          <li><span class="year">2026</span><span class="event">Fleming No. 5</span></li>
+        </ol>
       </div>
     </div>
   </section>
@@ -197,7 +226,7 @@
         <article class="card">
           <span class="num">i.</span>
           <h3>Asset Management</h3>
-          <p>We manage capital for the long term, with particular attention to emerging markets.</p>
+          <p>We manage capital for the long term, taking a global view.</p>
         </article>
         <article class="card">
           <span class="num">ii.</span>
