@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fleming Nº 5 | Merchant Bank, London</title>
+<meta name="description" content="Fleming No. 5 is a modern merchant bank based in London, working across asset management, private equity and advisory.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2314281f'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Georgia,serif' font-size='34' fill='%23c2a878'%3EF5%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #14281f;        /* deep green */
+    --ink-2: #1d3a2d;
+    --paper: #f6f2ea;      /* warm off-white */
+    --paper-2: #ede7db;
+    --text: #1f2a24;
+    --muted: #4f5a53;
+    --brass: #c2a878;      /* accent on dark */
+    --brass-dark: #7a6236; /* accent on light (AA) */
+    --rule: #d6ccb8;
+    --serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --wrap: 1120px;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 88px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0; background: var(--paper); color: var(--text);
+    font-family: var(--sans); font-size: 17px; line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--brass-dark); outline-offset: 3px; }
+  .on-dark :focus-visible, .site-header :focus-visible { outline-color: var(--brass); }
+  .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 24px; }
+  .skip {
+    position: absolute; left: 16px; top: -48px; z-index: 100;
+    background: var(--paper); color: var(--ink); padding: 8px 14px; text-decoration: none;
+  }
+  .skip:focus { top: 12px; }
+  .label {
+    font-family: var(--sans); font-size: 12px; font-weight: 600;
+    letter-spacing: .18em; text-transform: uppercase; color: var(--brass-dark); margin: 0 0 20px;
+  }
+  .on-dark .label { color: var(--brass); }
+  .placeholder {
+    font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; font-size: .88em;
+    background: rgba(194,168,120,.18); border: 1px dashed var(--brass-dark);
+    padding: 1px 6px; border-radius: 2px; white-space: normal; overflow-wrap: anywhere;
+  }
+  .on-dark .placeholder { border-color: var(--brass); background: rgba(194,168,120,.12); }
+
+  /* Header */
+  .site-header {
+    position: sticky; top: 0; z-index: 50; background: var(--ink); color: var(--paper);
+    border-bottom: 1px solid rgba(194,168,120,.35);
+  }
+  .site-header .wrap {
+    display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 72px;
+  }
+  .wordmark {
+    font-family: var(--serif); font-weight: 500; font-size: 24px; letter-spacing: .14em;
+    text-decoration: none; white-space: nowrap; color: var(--paper);
+  }
+  .wordmark span { color: var(--brass); }
+  .nav ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 32px; }
+  .nav a {
+    font-size: 12px; font-weight: 500; letter-spacing: .16em; text-transform: uppercase;
+    text-decoration: none; color: #e6dfd0; padding: 6px 0; border-bottom: 1px solid transparent;
+  }
+  .nav a:hover { color: var(--brass); border-bottom-color: var(--brass); }
+
+  /* Hero */
+  .hero { background: var(--ink); color: var(--paper); padding: 140px 0 128px; }
+  .hero h1 {
+    font-family: var(--serif); font-weight: 400; font-size: clamp(44px, 7vw, 88px);
+    line-height: 1.05; letter-spacing: .02em; margin: 0 0 32px;
+  }
+  .hero h1 em { font-style: italic; color: var(--brass); }
+  .hero .rule { width: 72px; height: 1px; background: var(--brass); margin: 0 0 32px; border: 0; }
+  .hero p.lede { font-size: 19px; max-width: 34em; color: #ddd6c7; margin: 0; }
+
+  /* Sections */
+  section.block { padding: 112px 0; border-top: 1px solid var(--rule); }
+  section.block:first-of-type { border-top: 0; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 2fr; gap: 64px; }
+  h2 {
+    font-family: var(--serif); font-weight: 400; font-size: clamp(34px, 4.4vw, 50px);
+    line-height: 1.12; margin: 0; color: var(--ink);
+  }
+  .prose p { margin: 0 0 1.2em; max-width: 36em; }
+  .prose p:last-child { margin-bottom: 0; }
+
+  .practices { background: var(--paper-2); }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 56px; border-top: 1px solid var(--ink); }
+  .card { padding: 36px 32px 8px 0; }
+  .card + .card { padding-left: 32px; border-left: 1px solid var(--rule); }
+  .card .num { font-family: var(--serif); font-style: italic; color: var(--brass-dark); font-size: 20px; }
+  .card h3 { font-family: var(--serif); font-weight: 500; font-size: 30px; color: var(--ink); margin: 8px 0 16px; line-height: 1.2; }
+  .card p { margin: 0; color: var(--muted); font-size: 16px; }
+
+  .leader { display: grid; grid-template-columns: 200px 1fr; gap: 56px; align-items: start; margin-top: 56px; }
+  .monogram {
+    width: 200px; height: 200px; background: var(--ink); color: var(--brass);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--serif); font-size: 76px; font-weight: 400; letter-spacing: .06em;
+    outline: 1px solid var(--brass); outline-offset: -12px;
+  }
+  .leader h3 { font-family: var(--serif); font-weight: 500; font-size: 34px; color: var(--ink); margin: 0; line-height: 1.2; }
+  .leader .role { font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--brass-dark); margin: 6px 0 28px; }
+
+  .contact { background: var(--ink); color: var(--paper); border-top: 0; }
+  .contact h2 { color: var(--paper); }
+  .contact dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 18px 40px; }
+  .contact dt { font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--brass); padding-top: 4px; }
+  .contact dd { margin: 0; color: #e6dfd0; }
+
+  footer { background: #0e1d16; color: #c9c2b3; padding: 48px 0; font-size: 14px; }
+  footer .wrap { display: grid; gap: 14px; }
+  footer .wordmark { font-size: 18px; }
+  footer p { margin: 0; max-width: 60em; }
+
+  /* Responsive */
+  @media (max-width: 860px) {
+    .grid-2 { grid-template-columns: 1fr; gap: 28px; }
+    .cards { grid-template-columns: 1fr; }
+    .card, .card + .card { padding: 32px 0; border-left: 0; }
+    .card + .card { border-top: 1px solid var(--rule); }
+    .leader { grid-template-columns: 1fr; gap: 32px; }
+  }
+  @media (max-width: 720px) {
+    body { font-size: 16px; }
+    html { scroll-padding-top: 112px; }
+    .site-header .wrap { flex-direction: column; align-items: flex-start; gap: 4px; padding-top: 14px; padding-bottom: 10px; min-height: 0; }
+    .wordmark { font-size: 21px; }
+    .nav { width: 100%; }
+    .nav ul { gap: 0; justify-content: space-between; }
+    .nav a { font-size: 11px; letter-spacing: .1em; display: inline-block; padding: 10px 0; }
+    .hero { padding: 88px 0 80px; }
+    section.block { padding: 72px 0; }
+    .monogram { width: 140px; height: 140px; font-size: 54px; outline-offset: -9px; }
+    .contact dl { grid-template-columns: 1fr; gap: 4px; }
+    .contact dd { margin-bottom: 16px; }
+    .wrap { padding: 0 16px; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="wordmark" href="#top" aria-label="Fleming No. 5, home">FLEMING <span>Nº</span> 5</a>
+    <nav class="nav" aria-label="Primary">
+      <ul>
+        <li><a href="#approach">Approach</a></li>
+        <li><a href="#practices">Practices</a></li>
+        <li><a href="#leadership">Leadership</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero on-dark" id="top" aria-labelledby="hero-title">
+    <div class="wrap">
+      <p class="label">London</p>
+      <h1 id="hero-title">Fleming Nº 5</h1>
+      <hr class="rule">
+      <p class="lede">A modern merchant bank, combining principal capital, asset management and advice, from London.</p>
+    </div>
+  </section>
+
+  <section class="block" id="approach" aria-labelledby="approach-title">
+    <div class="wrap grid-2">
+      <div>
+        <p class="label">About</p>
+        <h2 id="approach-title">Our approach</h2>
+      </div>
+      <div class="prose">
+        <p>Fleming No. 5 is a merchant bank in the traditional sense, built for today. We bring together principal capital, asset management and advice under one roof, so that the people we work with can draw on each as their needs require.</p>
+        <p>We take a long-term view. We aim to invest alongside our clients and partners, to stay with businesses through cycles, and to build relationships measured in decades rather than transactions.</p>
+        <p>Our perspective is shaped by deep experience of emerging markets, particularly Africa, combined with the discipline and connections of London as a financial centre.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block practices" id="practices" aria-labelledby="practices-title">
+    <div class="wrap">
+      <p class="label">Practices</p>
+      <h2 id="practices-title">Three disciplines, one partnership</h2>
+      <div class="cards">
+        <article class="card">
+          <span class="num">i.</span>
+          <h3>Asset Management</h3>
+          <p>We manage capital with a patient, research-led approach. Our focus is on preserving and growing value over the long term, with particular attention to opportunities in emerging markets.</p>
+        </article>
+        <article class="card">
+          <span class="num">ii.</span>
+          <h3>Private Equity</h3>
+          <p>We invest principal capital in businesses we understand and work alongside management to build them. Our approach favours active stewardship and long holding periods over short-term outcomes.</p>
+        </article>
+        <article class="card">
+          <span class="num">iii.</span>
+          <h3>Advisory</h3>
+          <p>We advise founders, families, companies and institutions on capital raising, transactions and strategic decisions. Our advice is independent and informed by our experience as principals.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="leadership" aria-labelledby="leadership-title">
+    <div class="wrap">
+      <p class="label">Leadership</p>
+      <h2 id="leadership-title">Leadership</h2>
+      <div class="leader">
+        <div class="monogram" role="img" aria-label="Monogram: HF">HF</div>
+        <div class="prose">
+          <h3>Hector Fleming</h3>
+          <p class="role">Executive Chairman</p>
+          <p>Hector Fleming is an investor and entrepreneur with more than 20 years of private equity and capital markets experience across Africa and other emerging markets.</p>
+          <p>He served as Joint Chief Executive Officer of Imara Holdings Limited, a pan-African financial services group from 2017 to 2026. He has helped finance and steward a number of companies across Africa including Fleming Wulfsohn Africa, Clover Alloys SA Limited, Yellowstripe Resources, Cairn Resources, Zambezi Berry Company, The Johannesburg Land Company and Zambezi Ranching and Cropping Ltd.</p>
+          <p>Earlier in his career, Hector was a director of GoldMoney Inc (XAU:TO) and held executive roles within Standard Chartered Bank's private equity business in London, Hong Kong, and Singapore.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block contact on-dark" id="contact" aria-labelledby="contact-title">
+    <div class="wrap grid-2">
+      <div>
+        <p class="label">Contact</p>
+        <h2 id="contact-title">London</h2>
+      </div>
+      <address style="font-style: normal;">
+        <dl>
+          <dt>Email</dt>
+          <dd><span class="placeholder">[email@flemingno5.com]</span></dd>
+          <dt>Office</dt>
+          <dd><span class="placeholder">[Office address]</span>, London</dd>
+        </dl>
+      </address>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span class="wordmark" aria-hidden="true">FLEMING <span>Nº</span> 5</span>
+    <p>&copy; 2026 Fleming No. 5</p>
+    <p><span class="placeholder">[Regulatory status / FCA reference to be confirmed]</span></p>
+    <p><strong>Important information:</strong> <span class="placeholder">[Important information and disclaimers to be confirmed]</span></p>
+  </div>
+</footer>
+</body>
+</html>
