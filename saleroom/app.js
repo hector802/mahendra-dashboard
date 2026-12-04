@@ -16,7 +16,13 @@
   // The catalogue is anchored to an epoch so timers survive reloads; it refreshes after 2h.
   var epoch = store.get('epoch', 0);
   if (!epoch || Date.now() - epoch > 2 * HOUR || Date.now() < epoch) {
+    var hadEpoch = !!epoch;
     epoch = Date.now(); store.set('epoch', epoch); store.del('lots'); store.del('live');
+    if (hadEpoch) {
+      // lot state is gone, so drop each user's active bids (accounts, won lots, watches and registrations stay)
+      Object.keys(store.get('users', {})).forEach(function (email) { var u = store.get('u:' + email, null); if (u) { u.bids = []; store.set('u:' + email, u); } });
+      var refreshedNotice = true;
+    }
   }
   var D = G.build(epoch);
   var houseById = {}, aucById = {}, lotById = {}, catBySlug = {};
@@ -33,6 +39,7 @@
   function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function money(v) { return '\u00a3' + Math.round(v).toLocaleString('en-GB'); }
+  function moneyP(v) { return '\u00a3' + (Math.round(v * 100) / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function fmtDate(t, opts) { return new Date(t).toLocaleDateString('en-GB', opts || { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
   function fmtTime(t) { return new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
   function fmtDT(t) { return fmtDate(t) + ', ' + fmtTime(t); }
@@ -80,8 +87,7 @@
     if (!s) s = LS[lot.id] = { cur: lot.baseCur, count: lot.baseCount, leader: lot.baseLeader, endsAt: lot.endsAt || null, closed: false, result: null, umax: {}, hist: [] };
     return s;
   }
-  var saveT = null;
-  function saveLots() { clearTimeout(saveT); saveT = setTimeout(function () { store.set('lots', LS); }, 50); }
+  function saveLots() { store.set('lots', LS); }
   var LIVE = store.get('live', {});
   function live(a) {
     if (!LIVE[a.id]) LIVE[a.id] = { idx: a.liveStartIdx || 0, phase: 'open', cur: 0, asking: 0, leader: null, count: 0, feed: [] };
@@ -129,7 +135,7 @@
   }
   function minNext(lot) { var s = ls(lot); return s.count === 0 ? lot.start : s.cur + G.inc(s.cur); }
   function premiumOf(lot) { return auc(lot).premium; }
-  function invoice(hammer, bp) { var prem = Math.round(hammer * bp) / 100; var vat = Math.round(prem * 20) / 100; return { hammer: hammer, prem: prem, vat: vat, total: hammer + prem + vat }; }
+  function invoice(hammer, bp) { var prem = Math.round(hammer * bp) / 100; var vat = Math.round(prem * 20) / 100; return { hammer: hammer, prem: prem, vat: vat, total: Math.round((hammer + prem + vat) * 100) / 100 }; }
 
   /* ---------- notifications & toasts ---------- */
   function toast(msg, opts) {
@@ -158,27 +164,27 @@
     var s = ls(lot), prev = s.leader, a = auc(lot);
     s.cur = amt; s.leader = who; s.count++;
     s.hist.unshift({ t: Date.now(), who: who, amt: amt, note: note || '' });
-    // proxy defence by the strongest other max bid
+    // proxy defence: the strongest other max bid that covers this amount (ties go to the earlier max)
     var best = null;
-    Object.keys(s.umax).forEach(function (e) { if (e !== who && s.umax[e] >= amt + G.inc(amt) && (!best || s.umax[e] > best[1])) best = [e, s.umax[e]]; });
+    Object.keys(s.umax).forEach(function (e) { if (e !== who && s.umax[e] >= amt && (!best || s.umax[e] > best[1])) best = [e, s.umax[e]]; });
     if (best) {
-      var whoMax = isUser(who) ? (s.umax[who] || amt) : amt;
+      var whoMax = isUser(who) ? Math.max(s.umax[who] || 0, amt) : amt;
       if (best[1] >= whoMax) {
         var price = best[1] === whoMax ? whoMax : Math.min(best[1], whoMax + G.inc(whoMax));
-        if (price > s.cur) { s.cur = price; }
-        s.leader = best[0]; s.count++;
+        s.cur = Math.max(s.cur, price); s.leader = best[0]; s.count++;
         s.hist.unshift({ t: Date.now(), who: best[0], amt: s.cur, note: 'max bid' });
         if (isUser(who)) notify(who, 'You\u2019ve been outbid on lot ' + lot.lotNo + ' by an existing maximum bid.', '#/lot/' + lot.id, 'bad');
         if (best[0] !== prev) notify(best[0], 'Your maximum bid is leading on lot ' + lot.lotNo + ' at ' + money(s.cur) + '.', '#/lot/' + lot.id);
         else if (best[0] === session) notify(best[0], 'Your maximum bid was used on lot ' + lot.lotNo + ': now ' + money(s.cur) + '.', '#/lot/' + lot.id);
-      } else if (isUser(who)) {
+      } else {
         var p2 = Math.min(whoMax, best[1] + G.inc(best[1]));
         if (p2 > s.cur) { s.cur = p2; s.count++; s.hist.unshift({ t: Date.now(), who: who, amt: p2, note: 'max bid' }); }
       }
     }
-    if (prev && prev !== s.leader && isUser(prev) && (!best || best[0] !== prev)) {
+    if (prev && prev !== s.leader && prev !== who && isUser(prev)) {
       notify(prev, 'You\u2019ve been outbid on lot ' + lot.lotNo + ': ' + lot.title.slice(0, 48) + '\u2026 now ' + money(s.cur) + '.', '#/lot/' + lot.id, 'bad');
     }
+    if (isUser(who)) s.lastUser = Date.now();
     // a maximum bid at or above the reserve takes the bid straight to the reserve
     if (isUser(s.leader) && lot.reserve > s.cur && (s.umax[s.leader] || 0) >= lot.reserve) {
       var rv = G.floorLadder(lot.reserve); if (rv < lot.reserve) rv += G.inc(rv);
@@ -262,9 +268,10 @@
         if (s && s.closed) return;
         if (now >= ends) { finalize(lot); changed = true; return; }
         var p = 0, left = ends - now;
-        if (s && s.leader && isUser(s.leader)) p = 1 / 25;
-        else if (left < 10 * MIN) p = 1 / 30;
-        if (viewing === lot.id) p = Math.max(p, 1 / 18);
+        if (s && s.lastUser && now - s.lastUser < 5000) return; // give the user a moment before any counter-bid
+        if (s && s.leader && isUser(s.leader)) p = 1 / 45;
+        else if (left < 10 * MIN) p = 1 / 40;
+        if (viewing === lot.id) p = Math.max(p, 1 / 40);
         if (!p || simRand() >= p) return;
         s = ls(lot);
         var nb = minNext(lot);
@@ -430,7 +437,7 @@
   function lotCard(lot, opts) {
     opts = opts || {};
     var a = auc(lot), ph = lotPhase(lot), s = ls(lot);
-    var timer = (a.format === 'timed' && ph === 'open') ? '<span class="timer" data-ends="' + s.endsAt + '"></span>' : '';
+    var timer = (a.format === 'timed' && ph === 'open') ? '<span class="timer" data-lotend="' + lot.id + '" data-ends="' + s.endsAt + '"></span>' : '';
     var mine = '';
     if (me() && ud().bids.indexOf(lot.id) >= 0 && ph !== 'closed') mine = s.leader === session ? '<span class="pill good">Winning</span>' : '<span class="pill bad">Outbid</span>';
     return '<article class="card lot-card">' +
@@ -454,7 +461,7 @@
   var viewCleanup = null, viewRefresh = null;
   function go(h) { if (location.hash === h) render(); else location.hash = h; }
   function parseHash() {
-    var h = location.hash.replace(/^#/, '') || '/';
+    var h = location.hash.indexOf('#/') === 0 ? location.hash.slice(1) : '/';
     var qi = h.indexOf('?'), path = qi >= 0 ? h.slice(0, qi) : h, query = qi >= 0 ? h.slice(qi + 1) : '';
     var parts = path.split('/').filter(Boolean);
     return { name: parts[0] || 'home', id: parts[1] ? decodeURIComponent(parts[1]) : null, params: new URLSearchParams(query) };
@@ -631,12 +638,14 @@
       html: html, title: 'Online auctions',
       mount: function () {
         $('#heroSearch').onsubmit = function (e) { e.preventDefault(); go('#/search' + qs({ q: $('#heroQ').value.trim(), cat: $('#heroCat').value })); };
-      }
+      },
+      refresh: updateLotBindings
     };
   };
 
   VIEWS.auctions = function (r) {
     var p = r.params, f = { cat: p.get('cat') || '', house: p.get('house') || '', from: p.get('from') || '', to: p.get('to') || '', format: p.get('format') || '', country: p.get('country') || '', when: p.get('when') || 'upcoming', sort: p.get('sort') || 'asc' };
+    var activeFilters = ['cat', 'house', 'from', 'to', 'format', 'country'].filter(function (k) { return f[k]; }).length + (f.when !== 'upcoming' ? 1 : 0);
     var countries = D.houses.map(function (h) { return h.country; }).filter(function (c, i, arr) { return arr.indexOf(c) === i; }).sort();
     var list = D.auctions.filter(function (a) {
       var st = aStatus(a), h = house(a);
@@ -654,6 +663,7 @@
     }).sort(function (x, y) { return f.sort === 'desc' ? keyDate(y) - keyDate(x) : keyDate(x) - keyDate(y); });
     function sel(id, label, opts, val) { return '<div class="field"><label for="' + id + '">' + label + '</label><select id="' + id + '" name="' + id.replace('f_', '') + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === val ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>'; }
     var html = '<div class="wrap page"><header class="page-head"><h1 class="h1">Auction calendar</h1><p class="muted">' + plural(list.length, 'auction') + ' found</p></header><div class="layout-side">' +
+      '<details class="filter-details" id="filterDetails"' + (filtersOpen || !isMobile() ? ' open' : '') + '><summary class="btn btn-ghost">Filters' + (activeFilters ? ' (' + activeFilters + ')' : '') + '</summary>' +
       '<form class="filters" id="aucFilters" aria-label="Filter auctions">' +
       sel('f_when', 'Show', [['upcoming', 'Upcoming & live'], ['live', 'Live now'], ['past', 'Past auctions'], ['all', 'All auctions']], f.when) +
       '<div class="field"><label for="f_cat">Category</label><select id="f_cat" name="cat">' + catOptions(f.cat) + '</select></div>' +
@@ -663,7 +673,7 @@
       '<div class="field"><label for="f_from">From</label><input type="date" id="f_from" name="from" value="' + esc(f.from) + '"></div>' +
       '<div class="field"><label for="f_to">To</label><input type="date" id="f_to" name="to" value="' + esc(f.to) + '"></div>' +
       sel('f_sort', 'Sort by date', [['asc', 'Soonest first'], ['desc', 'Latest first']], f.sort) +
-      '<a class="linkish" href="#/auctions">Clear filters</a></form>' +
+      '<a class="linkish" href="#/auctions">Clear filters</a></form></details>' +
       '<div class="auc-list">' + (list.length ? list.map(function (a) {
         var h = house(a);
         return '<article class="auc-row card">' + '<a class="auc-row-art" href="#/auction/' + a.id + '" tabindex="-1" aria-hidden="true">' + art(lotById[a.lotIds[0]], 2) + '</a>' +
@@ -676,7 +686,8 @@
     return {
       html: html, title: 'Auction calendar',
       mount: function () {
-        var form = $('#aucFilters');
+        var form = $('#aucFilters'), fd = $('#filterDetails');
+        fd.addEventListener('toggle', function () { if (isMobile()) filtersOpen = fd.open; else if (!fd.open) fd.open = true; });
         form.addEventListener('change', function () {
           var o = {}; $$('select,input', form).forEach(function (el) { o[el.name] = el.value; });
           if (o.when === 'upcoming') o.when = ''; if (o.sort === 'asc') o.sort = '';
@@ -687,6 +698,8 @@
     };
   };
 
+  var filtersOpen = false;
+  function isMobile() { return window.matchMedia('(max-width: 640px)').matches; }
   VIEWS.auction = function (r) {
     var a = aucById[r.id]; if (!a) return VIEWS.notfound();
     var h = house(a), st = aStatus(a), p = r.params, per = 12;
@@ -732,6 +745,8 @@
 
   function updateLotBindings() {
     $$('[data-lotcur]').forEach(function (el) { var l = lotById[el.getAttribute('data-lotcur')], s = ls(l); el.textContent = money(s.count ? s.cur : l.start); });
+    $$('[data-lotend]').forEach(function (el) { var s = ls(lotById[el.getAttribute('data-lotend')]); if (s.endsAt) el.setAttribute('data-ends', s.endsAt); });
+    tickTimers();
   }
 
   VIEWS.lot = function (r) {
@@ -755,7 +770,7 @@
       '<div class="lot-details"><section><h2 class="h3">Description</h2><p>' + esc(lot.desc) + '</p></section>' +
       '<section><h2 class="h3">Condition report</h2><p>' + esc(lot.condition) + '</p></section>' +
       '<section><h2 class="h3">Buyer\u2019s premium</h2><p>' + a.premium + '% of the hammer price, plus VAT at 20% on the premium.</p>' +
-      '<table class="tbl"><caption class="sr-only">Example cost at low estimate</caption><tbody><tr><td>Hammer (low estimate)</td><td>' + money(exInv.hammer) + '</td></tr><tr><td>Premium ' + a.premium + '%</td><td>' + money(exInv.prem) + '</td></tr><tr><td>VAT on premium</td><td>' + money(exInv.vat) + '</td></tr><tr class="tot"><td>Total</td><td>' + money(exInv.total) + '</td></tr></tbody></table></section>' +
+      '<table class="tbl"><caption class="sr-only">Example cost at low estimate</caption><tbody><tr><td>Hammer (low estimate)</td><td>' + moneyP(exInv.hammer) + '</td></tr><tr><td>Premium ' + a.premium + '%</td><td>' + moneyP(exInv.prem) + '</td></tr><tr><td>VAT on premium</td><td>' + moneyP(exInv.vat) + '</td></tr><tr class="tot"><td>Total</td><td>' + moneyP(exInv.total) + '</td></tr></tbody></table></section>' +
       '<section><h2 class="h3">Bid increments</h2><table class="tbl"><thead><tr><th scope="col">Current bid</th><th scope="col">Increment</th></tr></thead><tbody>' + rows + '</tbody></table></section>' +
       '<section><h2 class="h3">Bid history</h2><div id="bidHist"></div></section></div></div>';
 
@@ -988,7 +1003,7 @@
       (past.length ? '<section class="section"><h2 class="h2">Past auctions</h2><ul class="plain-list">' + past.map(function (a) { return '<li><a href="#/auction/' + a.id + '">' + esc(a.title) + '</a> <span class="muted">' + fmtDate(keyDate(a)) + '</span></li>'; }).join('') + '</ul></section>' : '') +
       '</div><aside class="info-box"><h2 class="h3">About</h2><p>' + esc(h.about) + '</p><dl class="facts col"><div><dt>Founded</dt><dd>' + h.founded + '</dd></div><div><dt>Buyer\u2019s premium</dt><dd>' + h.bp + '% + VAT</dd></div><div><dt>Telephone</dt><dd>' + esc(h.phone) + '</dd></div><div><dt>Specialities</dt><dd>' + h.specialties.map(function (s) { return esc(catBySlug[s].name); }).join(', ') + '</dd></div></dl>' +
       '<a class="btn btn-ghost btn-block" href="#/sell' + qs({ house: h.id }) + '">Request a valuation</a></aside></div></div>';
-    return { html: html, title: h.name };
+    return { html: html, title: h.name, refresh: updateLotBindings };
   };
 
   VIEWS.sell = function (r) {
@@ -1079,7 +1094,7 @@
     var tabs = [['overview', 'Overview'], ['watching', 'Watching (' + watch.length + ')'], ['bids', 'Bids (' + active.length + ')'], ['won', 'Won (' + u.won.length + ')'], ['auctions', 'Registrations (' + regs.length + ')'], ['searches', 'Saved searches (' + u.searches.length + ')'], ['notifications', 'Notifications' + (unread ? ' (' + unread + ')' : '')], ['consign', 'Valuations (' + u.consigns.length + ')']];
     function bidRow(l) {
       var s = ls(l), a = auc(l), win = s.leader === session;
-      return '<tr><td class="thumb-cell">' + art(l, 0) + '</td><td><a href="#/lot/' + l.id + '">Lot ' + l.lotNo + ': ' + esc(l.title) + '</a><div class="small muted">' + esc(a.title) + '</div></td><td>' + money(s.cur) + '</td><td>' + (s.umax[session] ? money(s.umax[session]) : '\u2014') + '</td><td>' + (a.format === 'timed' ? '<span class="timer" data-ends="' + s.endsAt + '"></span>' : fmtDate(a.startsAt, { day: 'numeric', month: 'short' })) + '</td><td>' + (win ? '<span class="pill good">Winning</span>' : '<span class="pill bad">Outbid</span>') + '</td></tr>';
+      return '<tr><td class="thumb-cell">' + art(l, 0) + '</td><td><a href="#/lot/' + l.id + '">Lot ' + l.lotNo + ': ' + esc(l.title) + '</a><div class="small muted">' + esc(a.title) + '</div></td><td>' + money(s.cur) + '</td><td>' + (s.umax[session] ? money(s.umax[session]) : '\u2014') + '</td><td>' + (a.format === 'timed' ? '<span class="timer" data-lotend="' + l.id + '" data-ends="' + s.endsAt + '"></span>' : fmtDate(a.startsAt, { day: 'numeric', month: 'short' })) + '</td><td>' + (win ? '<span class="pill good">Winning</span>' : '<span class="pill bad">Outbid</span>') + '</td></tr>';
     }
     var body = '';
     if (tab === 'overview') {
@@ -1093,8 +1108,8 @@
     } else if (tab === 'won') {
       var gt = 0;
       body = u.won.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th scope="col">Lot</th><th scope="col">Hammer</th><th scope="col">Premium</th><th scope="col">VAT on premium</th><th scope="col">Invoice total</th></tr></thead><tbody>' +
-        u.won.map(function (w) { var inv = invoice(w.hammer, w.bp); gt += inv.total; return '<tr><td><a href="#/lot/' + w.lotId + '">' + esc(w.title) + '</a><div class="small muted">' + esc(w.house) + ' \u00b7 ' + esc(w.auction) + ' \u00b7 ' + fmtDate(w.at) + '</div></td><td>' + money(inv.hammer) + '</td><td>' + money(inv.prem) + ' <span class="muted small">(' + w.bp + '%)</span></td><td>' + money(inv.vat) + '</td><td><strong>' + money(inv.total) + '</strong></td></tr>'; }).join('') +
-        '</tbody><tfoot><tr class="tot"><td colspan="4">Total due</td><td>' + money(gt) + '</td></tr></tfoot></table></div><p class="small muted">VAT at 20% is charged on the buyer\u2019s premium only. Demo invoices; no payment is taken.</p>' : empty('You haven\u2019t won any lots yet.');
+        u.won.map(function (w) { var inv = invoice(w.hammer, w.bp); gt += inv.total; return '<tr><td><a href="#/lot/' + w.lotId + '">' + esc(w.title) + '</a><div class="small muted">' + esc(w.house) + ' \u00b7 ' + esc(w.auction) + ' \u00b7 ' + fmtDate(w.at) + '</div></td><td>' + moneyP(inv.hammer) + '</td><td>' + moneyP(inv.prem) + ' <span class="muted small">(' + w.bp + '%)</span></td><td>' + moneyP(inv.vat) + '</td><td><strong>' + moneyP(inv.total) + '</strong></td></tr>'; }).join('') +
+        '</tbody><tfoot><tr class="tot"><td colspan="4">Total due</td><td>' + moneyP(gt) + '</td></tr></tfoot></table></div><p class="small muted">VAT at 20% is charged on the buyer\u2019s premium only. Demo invoices; no payment is taken.</p>' : empty('You haven\u2019t won any lots yet.');
     } else if (tab === 'auctions') {
       body = regs.length ? '<ul class="plain-list">' + regs.map(function (a) { return '<li><a href="#/auction/' + a.id + '">' + esc(a.title) + '</a> <span class="muted">' + esc(house(a).name) + ' \u00b7 ' + aucWhen(a) + '</span> ' + statusBadge(a) + '</li>'; }).join('') + '</ul>' : empty('You haven\u2019t registered for any auctions.', '<a class="btn btn-ghost" href="#/auctions">Browse auctions</a>');
     } else if (tab === 'searches') {
@@ -1146,7 +1161,15 @@
     tickTimers();
   }, 1000);
 
-  window.addEventListener('hashchange', function () { render(); });
-  window.addEventListener('storage', function (e) { if (e.key && e.key.indexOf(NS) === 0) { /* another tab changed data */ } });
+  window.addEventListener('hashchange', function () { if (!location.hash || location.hash.indexOf('#/') === 0) render(); });
+  $('.skip').addEventListener('click', function (e) { e.preventDefault(); $('#main').focus(); });
+  // keep several open tabs in step
+  window.addEventListener('storage', function (e) {
+    if (e.key === NS + 'lots' && e.newValue) { try { LS = JSON.parse(e.newValue); } catch (x) { return; } if (viewRefresh) viewRefresh(); }
+    else if (e.key === NS + 'users' && e.newValue) { try { users = JSON.parse(e.newValue); } catch (x) {} }
+    else if (e.key === NS + 'live' && e.newValue) { try { LIVE = JSON.parse(e.newValue); } catch (x) {} }
+    else if (e.key && e.key.indexOf(NS + 'u:') === 0) { delete udCache[e.key.slice(NS.length + 2)]; renderBell(); }
+  });
   render();
+  if (refreshedNotice) toast('The demo auctions have been refreshed with new closing times. Your account, watch list and won lots are kept.', { ms: 7000 });
 })();
