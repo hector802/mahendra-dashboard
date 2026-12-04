@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gavel &amp; Lot — Online auctions from independent salerooms</title>
+<meta name="description" content="Gavel & Lot (demo): bid live and online in auctions from independent auction houses.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231f4a3f'/%3E%3Ctext x='16' y='22' font-family='Georgia' font-size='16' fill='%23f6f3ee' text-anchor='middle'%3EG%26amp;L%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="demo-strip" role="note">Demo site: fictional auction houses and lots. No real bidding, accounts or payments.</div>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="#/" aria-label="Gavel &amp; Lot home">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="none" stroke="currentColor" stroke-width="1.5"/><g transform="rotate(-35 20 20)"><rect x="11" y="11" width="18" height="7" rx="2" fill="currentColor"/><rect x="18.5" y="18" width="3" height="13" rx="1.2" fill="currentColor"/></g><rect x="10" y="30" width="14" height="2.5" rx="1" fill="currentColor"/></svg>
+      <span class="brand-word">Gavel <em>&amp;</em> Lot</span>
+    </a>
+    <button class="icon-btn nav-toggle" id="navToggle" aria-expanded="false" aria-controls="primaryNav" aria-label="Menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+    </button>
+    <nav id="primaryNav" class="primary-nav" aria-label="Primary">
+      <a href="#/auctions" data-nav="auctions">Auctions</a>
+      <a href="#/auctions?when=live" data-nav="live">Live now</a>
+      <a href="#/search" data-nav="search">Search lots</a>
+      <a href="#/results" data-nav="results">Price results</a>
+      <a href="#/houses" data-nav="houses">Auction houses</a>
+      <a href="#/sell" data-nav="sell">Sell</a>
+    </nav>
+    <div class="header-tools">
+      <form class="header-search" role="search" id="headerSearch">
+        <label for="hq" class="sr-only">Search lots</label>
+        <input id="hq" name="q" type="search" placeholder="Search lots">
+        <button class="icon-btn" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      </form>
+      <div class="bell-wrap" id="bellWrap"></div>
+      <div id="authSlot"></div>
+    </div>
+  </div>
+</header>
+<main id="main" tabindex="-1"></main>
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <div class="brand-word footer-brand">Gavel <em>&amp;</em> Lot</div>
+      <p class="muted">An online marketplace for independent salerooms. This is a demonstration: every auction house, lot and bidder is fictional.</p>
+    </div>
+    <div><h2 class="footer-h">Buy</h2><a href="#/auctions">Auction calendar</a><a href="#/search">Search lots</a><a href="#/results">Price results</a></div>
+    <div><h2 class="footer-h">Sell</h2><a href="#/sell">Request a valuation</a><a href="#/houses">Find an auction house</a></div>
+    <div><h2 class="footer-h">Account</h2><a href="#/account">My account</a><button type="button" class="linkish" id="resetDemo">Reset demo data</button></div>
+  </div>
+  <div class="wrap footer-base muted">&copy; Gavel &amp; Lot demo. Prices shown in GBP. Buyer&rsquo;s premium and VAT apply.</div>
+</footer>
+<div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+<div id="modalRoot"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
