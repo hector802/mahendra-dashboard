@@ -61,13 +61,29 @@
   function hashSum(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; }
   var simRand = Math.random;
 
+  /* ---------- leader tab ---------- */
+  // Only one open tab runs the simulation (competitor bids, closing lots, live room).
+  var TAB_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  function isLeader() { var l = store.get('leader', null); return !!l && l.id === TAB_ID; }
+  function heartbeat() {
+    var l = store.get('leader', null), now = Date.now();
+    if (!l || l.id === TAB_ID || now - l.ts > 5000) store.set('leader', { id: TAB_ID, ts: now });
+  }
+  heartbeat();
+  setInterval(heartbeat, 2000);
+  window.addEventListener('pagehide', function () { if (isLeader()) store.del('leader'); });
+
   /* ---------- users ---------- */
   var users = store.get('users', {});
   var session = store.get('session', null);
-  var udCache = {};
+  var udCache = {}, seenNotifs = {};
+  function markSeen() { var u = ud(); if (u) u.notifs.forEach(function (x) { seenNotifs[x.id] = 1; }); }
+  markSeen();
   function me() { return session && users[session] ? users[session] : null; }
-  function ud(email) {
+  // fresh=true re-reads storage first; use it before any mutation so other tabs' changes are not overwritten
+  function ud(email, fresh) {
     email = email || session; if (!email) return null;
+    if (fresh) delete udCache[email];
     if (!udCache[email]) udCache[email] = Object.assign({ watch: [], regs: {}, bids: [], won: [], notifs: [], searches: [], consigns: [] }, store.get('u:' + email, {}));
     return udCache[email];
   }
@@ -111,7 +127,7 @@
     if (a.format === 'timed') {
       var s = ls(lot);
       if (s.closed) return 'closed';
-      if (Date.now() >= s.endsAt) { finalize(lot); return 'closed'; }
+      if (Date.now() >= s.endsAt) { if (isLeader()) finalize(lot); return 'closed'; }
       return 'open';
     }
     if (a.kind === 'live') {
@@ -125,6 +141,10 @@
   function result(lot) {
     var s = LS[lot.id];
     if (s && s.result) return s.result;
+    if (s && auc(lot).format === 'timed' && auc(lot).kind !== 'past') { // closed but not yet finalised by the leader tab
+      var ok = s.count > 0 && s.cur >= lot.reserve;
+      return { sold: ok, hammer: ok ? s.cur : 0, high: s.cur, bids: s.count, winner: s.leader };
+    }
     return { sold: lot.sold, hammer: lot.sold ? lot.hammer : 0, bids: lot.pastBids, winner: null, base: true };
   }
   function closedAt(lot) {
@@ -150,15 +170,16 @@
     setTimeout(function () { t.classList.add('out'); setTimeout(function () { t.remove(); }, 400); }, opts.ms || 5000);
   }
   function notify(email, msg, link, kind) {
-    var u = ud(email); if (!u) return;
+    var u = ud(email, true); if (!u) return;
     u.notifs.unshift({ id: uid(), t: Date.now(), msg: msg, link: link || '', read: false, kind: kind || '' });
     u.notifs = u.notifs.slice(0, 60);
     saveUd(email);
+    seenNotifs[u.notifs[0].id] = 1;
     if (email === session) { toast(msg, { link: link, kind: kind }); renderBell(); }
   }
 
   /* ---------- bidding engine ---------- */
-  function trackBid(email, lot) { var u = ud(email); if (u.bids.indexOf(lot.id) < 0) { u.bids.unshift(lot.id); saveUd(email); } }
+  function trackBid(email, lot) { var u = ud(email, true); if (u.bids.indexOf(lot.id) < 0) { u.bids.unshift(lot.id); saveUd(email); } }
 
   function applyBid(lot, who, amt, note) {
     var s = ls(lot), prev = s.leader, a = auc(lot);
@@ -218,7 +239,9 @@
     if (!ud().regs[a.id]) return { ok: false, reason: 'register', msg: 'Register for this auction to bid.' };
     return { ok: true };
   }
+  function syncLots() { LS = store.get('lots', {}); }
   function userBid(lot, amt, asMax) {
+    syncLots();
     var g = bidGate(lot); if (!g.ok) return g;
     var s = ls(lot), email = session;
     if (s.leader === email) {
@@ -252,7 +275,7 @@
     saveLots();
   }
   function addWon(email, lot, hammer) {
-    var u = ud(email);
+    var u = ud(email, true);
     if (u.won.some(function (w) { return w.lotId === lot.id; })) return;
     u.won.unshift({ lotId: lot.id, title: lot.title, hammer: hammer, bp: premiumOf(lot), at: Date.now(), auction: auc(lot).title, house: house(auc(lot)).name });
     saveUd(email);
@@ -347,6 +370,7 @@
     saveLive();
   }
   function liveBidNow(a) {
+    syncLots(); LIVE = store.get('live', {});
     var L = live(a), lot = liveLot(a);
     if (!me()) { go('#/login' + qs({ next: location.hash })); return; }
     if (!ud().regs[a.id]) { openRegister(a); return; }
@@ -358,6 +382,13 @@
     saveLive(); saveLots();
     renderLiveDynamic(a);
   }
+
+  setInterval(function () {
+    if (!isLeader()) return;
+    D.auctions.forEach(function (a) {
+      if (a.kind === 'live' && Date.now() - store.get('liveview:' + a.id, 0) < 5000) { liveStep(a); if (route.name === 'live' && route.id === a.id) renderLiveDynamic(a); }
+    });
+  }, 1600);
 
   /* ---------- placeholder artwork (deterministic SVG) ---------- */
   var GLYPH = {
@@ -509,7 +540,7 @@
       (n.length ? '<ul>' + n.slice(0, 12).map(function (x) { return '<li class="' + (x.read ? '' : 'unread') + '"><a href="' + esc(x.link || '#/account?tab=notifications') + '">' + esc(x.msg) + '</a><time>' + fmtTime(x.t) + ' \u00b7 ' + fmtDate(x.t, { day: 'numeric', month: 'short' }) + '</time></li>'; }).join('') + '</ul>' : '<p class="muted pad">No notifications yet.</p>') +
       '<a class="bell-all" href="#/account?tab=notifications">View all</a></div>';
     $('#bellBtn').onclick = function (e) { e.stopPropagation(); bellOpen = !bellOpen; renderBell(); if (bellOpen) { var f = $('#bellPanel a, #bellPanel button'); if (f) f.focus(); } };
-    $('#markRead').onclick = function (e) { e.stopPropagation(); ud().notifs.forEach(function (x) { x.read = true; }); saveUd(); renderBell(); };
+    $('#markRead').onclick = function (e) { e.stopPropagation(); ud(null, true).notifs.forEach(function (x) { x.read = true; }); saveUd(); renderBell(); };
   }
   document.addEventListener('click', function (e) { if (bellOpen && !e.target.closest('#bellWrap')) { bellOpen = false; renderBell(); } });
   document.addEventListener('keydown', function (e) {
@@ -530,7 +561,7 @@
     if (w) {
       e.preventDefault();
       if (!me()) { toast('Log in to watch lots.', { link: '#/login' + qs({ next: location.hash }) }); return; }
-      var id = w.getAttribute('data-watch'), list = ud().watch, i = list.indexOf(id);
+      var id = w.getAttribute('data-watch'), list = ud(null, true).watch, i = list.indexOf(id);
       if (i >= 0) list.splice(i, 1); else list.unshift(id);
       saveUd();
       var on = i < 0;
@@ -579,7 +610,7 @@
         e.preventDefault();
         if (!$('#regName', m).value.trim()) { $('#regErr', m).textContent = 'Please enter your name.'; $('#regName', m).focus(); return; }
         if (!$('#regTerms', m).checked) { $('#regErr', m).textContent = 'Please accept the terms to register.'; $('#regTerms', m).focus(); return; }
-        ud().regs[a.id] = { at: Date.now(), limit: $('#regLimit', m).value };
+        ud(null, true).regs[a.id] = { at: Date.now(), limit: $('#regLimit', m).value };
         saveUd();
         closeModal();
         notify(session, 'You\u2019re approved to bid in \u201c' + a.title + '\u201d.', '#/auction/' + a.id, 'good');
@@ -886,7 +917,8 @@
       mount: function () {
         renderLiveDynamic(a);
         clearInterval(liveTimer);
-        liveTimer = setInterval(function () { liveStep(a); renderLiveDynamic(a); }, 1600);
+        store.set('liveview:' + a.id, Date.now());
+        liveTimer = setInterval(function () { store.set('liveview:' + a.id, Date.now()); renderLiveDynamic(a); }, 800);
       },
       cleanup: function () { clearInterval(liveTimer); liveTimer = null; }
     };
@@ -937,7 +969,7 @@
           if (!me()) { toast('Log in to save searches.', { link: '#/login' + qs({ next: location.hash }) }); return; }
           var o = read(), h = '#/search' + qs(o);
           var name = [o.q && '\u201c' + o.q + '\u201d', o.cat && catBySlug[o.cat].name, (o.min || o.max) && (o.min ? money(o.min) : '\u00a30') + '\u2013' + (o.max ? money(o.max) : 'any'), o.closing && 'closing soon', o.past && 'incl. past'].filter(Boolean).join(', ') || 'All lots';
-          var list = ud().searches;
+          var list = ud(null, true).searches;
           if (list.some(function (x) { return x.hash === h; })) { toast('This search is already saved.'); return; }
           list.unshift({ id: uid(), name: name, hash: h, at: Date.now() }); saveUd();
           toast('Search saved to your account.', { kind: 'good', link: '#/account?tab=searches' });
@@ -1028,7 +1060,7 @@
           var bad = !t ? 'v_title' : !c ? 'v_cat' : !d ? 'v_desc' : null;
           if (bad) { $('#sellErr').textContent = 'Please complete the required fields.'; $('#' + bad).focus(); $('#' + bad).setAttribute('aria-invalid', 'true'); return; }
           var files = Array.prototype.map.call($('#v_photos').files || [], function (f) { return f.name; });
-          ud().consigns.unshift({ id: uid(), title: t, cat: c, desc: d, dims: $('#v_dims').value, hope: $('#v_hope').value, house: $('#v_house').value, files: files, at: Date.now(), status: 'Received \u2014 a specialist will reply within 5 working days' });
+          ud(null, true).consigns.unshift({ id: uid(), title: t, cat: c, desc: d, dims: $('#v_dims').value, hope: $('#v_hope').value, house: $('#v_house').value, files: files, at: Date.now(), status: 'Received \u2014 a specialist will reply within 5 working days' });
           saveUd();
           notify(session, 'Valuation request received: \u201c' + t + '\u201d.', '#/account?tab=consign', 'good');
           go('#/account?tab=consign');
@@ -1071,7 +1103,7 @@
             } else {
               if (!users[email] || users[email].pass !== pass) return err('Email or password not recognised.', 'u_pass');
             }
-            session = email; store.set('session', session);
+            session = email; store.set('session', session); markSeen();
             toast(su ? 'Welcome to Gavel & Lot, ' + users[email].name.split(' ')[0] + '.' : 'Welcome back, ' + users[email].name.split(' ')[0] + '.', { kind: 'good', ms: 3000 });
             go(next);
           };
@@ -1126,15 +1158,16 @@
     return {
       html: html, title: 'My account',
       mount: function () {
-        lastSig = winning.length + '|' + active.length + '|' + u.won.length + '|' + u.notifs.length;
+        lastSig = winning.length + '|' + active.length + '|' + u.won.length + '|' + u.notifs.length + '|' + u.searches.length + '|' + u.watch.length;
         var lo = $('#logout'); if (lo) lo.onclick = logout;
-        var ra = $('#readAll'); if (ra) ra.onclick = function () { u.notifs.forEach(function (x) { x.read = true; }); saveUd(); render(true); };
-        $$('[data-del-search]').forEach(function (b) { b.onclick = function () { u.searches = u.searches.filter(function (x) { return x.id !== b.getAttribute('data-del-search'); }); saveUd(); render(true); }; });
-        if (tab === 'notifications') { u.notifs.forEach(function (x) { x.read = true; }); saveUd(); }
+        var ra = $('#readAll'); if (ra) ra.onclick = function () { ud(null, true).notifs.forEach(function (x) { x.read = true; }); saveUd(); render(true); };
+        $$('[data-del-search]').forEach(function (b) { b.onclick = function () { var fu = ud(null, true); fu.searches = fu.searches.filter(function (x) { return x.id !== b.getAttribute('data-del-search'); }); saveUd(); render(true); }; });
+        if (tab === 'notifications') { ud(null, true).notifs.forEach(function (x) { x.read = true; }); saveUd(); }
       },
       refresh: function () {
-        var act = u.bids.map(function (id) { return lotById[id]; }).filter(function (l) { return l && lotPhase(l) !== 'closed'; });
-        var sg = act.filter(function (l) { return ls(l).leader === session; }).length + '|' + act.length + '|' + u.won.length + '|' + u.notifs.length;
+        var cu = ud();
+        var act = cu.bids.map(function (id) { return lotById[id]; }).filter(function (l) { return l && lotPhase(l) !== 'closed'; });
+        var sg = act.filter(function (l) { return ls(l).leader === session; }).length + '|' + act.length + '|' + cu.won.length + '|' + cu.notifs.length + '|' + cu.searches.length + '|' + cu.watch.length;
         if (sg !== lastSig) render(true);
         else updateLotBindings();
       }
@@ -1155,7 +1188,7 @@
     });
   }
   setInterval(function () {
-    var changed = competitorTick();
+    var changed = isLeader() ? competitorTick() : false;
     if (changed && viewRefresh) viewRefresh();
     else if (viewRefresh && route.name === 'lot') viewRefresh();
     tickTimers();
@@ -1166,9 +1199,17 @@
   // keep several open tabs in step
   window.addEventListener('storage', function (e) {
     if (e.key === NS + 'lots' && e.newValue) { try { LS = JSON.parse(e.newValue); } catch (x) { return; } if (viewRefresh) viewRefresh(); }
+    else if (e.key === NS + 'session') { session = e.newValue ? JSON.parse(e.newValue) : null; markSeen(); render(true); }
     else if (e.key === NS + 'users' && e.newValue) { try { users = JSON.parse(e.newValue); } catch (x) {} }
     else if (e.key === NS + 'live' && e.newValue) { try { LIVE = JSON.parse(e.newValue); } catch (x) {} }
-    else if (e.key && e.key.indexOf(NS + 'u:') === 0) { delete udCache[e.key.slice(NS.length + 2)]; renderBell(); }
+    else if (e.key && e.key.indexOf(NS + 'u:') === 0) {
+      var em = e.key.slice(NS.length + 2); delete udCache[em];
+      if (em === session) {
+        ud().notifs.forEach(function (x) { if (!seenNotifs[x.id]) { seenNotifs[x.id] = 1; if (!x.read) toast(x.msg, { link: x.link, kind: x.kind }); } });
+        renderBell();
+        if (route.name === 'account' && !$('.modal-backdrop')) render(true);
+      }
+    }
   });
   render();
   if (refreshedNotice) toast('The demo auctions have been refreshed with new closing times. Your account, watch list and won lots are kept.', { ms: 7000 });
